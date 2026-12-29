@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Club Amiri is a private members' app: apply, interview, acceptance, then support requests, offers, events, circles, posts and chat. About 1,000 fictional AI members sit alongside the real ones. `README.md` holds the product and access rules; read it before changing behaviour.
+Club Amiri is a private members' app: apply, interview, acceptance, then support requests, offers, events, circles, posts and chat. About 1,000 Imagined members sit alongside the real ones. `README.md` holds the product and access rules; read it before changing behaviour.
 
 ## This directory is the live deployment
 
@@ -40,13 +40,13 @@ No framework and only two dependencies (`@anthropic-ai/sdk`, `nodemailer`). The 
 
 **Database changes.** `server/schema.js` has only `CREATE ... IF NOT EXISTS`, run at every start, so adding a column there does nothing to the live database. One-time data steps run in `init()` and are guarded by a key in `meta` (`seeded`, `support`, `aged`, `founders`, `dream`). Many inserts are positional (`INSERT INTO t VALUES (?,?,...)`), so a new column breaks them.
 
-**AI members** come in two kinds, set by `users.ai`:
+**members** come in two kinds, set by `users.ai`:
 - `ai=1`: the original cast from `seed.js`. They hold circle access, and `ai.js` lets them post and reply through Claude when `ANTHROPIC_API_KEY` is set.
 - `ai=2`: the wider directory from `people.js`, searched in memory by `directory.js`. They are left out of `state()` and fetched through `people`, `seated` and `person`. Their circle comes from `circleOf`, not from the `access` table.
 
-`feed.js` produces ready-made activity without an AI key: `feed()` hourly, `pulse()` every 6 to 14 minutes. Real and AI members must always be counted apart, and queries for totals must also leave out `demo` and administrators where the README says so.
+`feed.js` produces ready-made activity without an AI key: `feed()` hourly, `pulse()` every 6 to 14 minutes. Real and members must always be counted apart, and queries for totals must also leave out `demo` and administrators where the README says so.
 
-**AI labels.** The server labels AI members, posts and deals as fictional for everyone, except accounts with `dream.plain=1`, for whom `unlabelled()` in `feed.js` strips the text and `S.dream` hides labels in the client. `unlabelled()` matches exact phrases, so changing wording in `feed.js` means updating its patterns too.
+**AI labels.** The server labels members, posts and deals as Imagined for everyone, except accounts with `dream.plain=1`, for whom `unlabelled()` in `feed.js` strips the text and `S.dream` hides labels in the client. `unlabelled()` matches exact phrases, so changing wording in `feed.js` means updating its patterns too.
 
 **Email.** `note()` inside `handle()` also queues an email through `fromNote()`, which picks the email kind by matching the notification's wording and link (`ofNote` in `mail.js`). Rewording a notification can therefore change or stop its email. The `note()` built in `inside()`, used by the timers, sends none.
 
@@ -56,5 +56,5 @@ No framework and only two dependencies (`@anthropic-ai/sdk`, `nodemailer`). The 
 
 ## Where the README and the code differ
 
-- The README says members can switch labels with "Mark AI members" on their own page. That button is commented out in `V.me` in `app.js`; the `dream` route still works.
+- The README says members can switch labels with "Mark members" on their own page. That button is commented out in `V.me` in `app.js`; the `dream` route still works.
 - On the first start after the `dream` table was added, existing administrators were given `plain=1`, so they may see the club without labels.

@@ -16,7 +16,7 @@ try {
   const j = (await J('state')).d.me.id; await A('admin/propose', { user: j, slots: [slot], place: 'Hidden address' }); L = await take(); is(sj(L), ['j: Your Club Amiri interview']); is(L[0].raw.includes('Hidden'), false);
   await J('interview/choose', { slot }); is(sj(await take()), ['j: Your interview time is confirmed'], 'the office already had an email this hour'); await A('admin/accept', { user: j, circle: 'builders' }); is(sj(await take()), ['j: Welcome to Club Amiri']);
   await K('auth/register', app('k', 30)); const k = (await K('state')).d.me.id; await A('admin/propose', { user: k, slots: [slot], place: 'Video' }); await K('interview/choose', { slot }); await A('admin/accept', { user: k, circle: 'builders' }); is((await take()).length, 4);
-  // messages wait ten minutes and are dropped when read; AI members get and cause no email
+  // messages wait ten minutes and are dropped when read; members get and cause no email
   await J('message', { to: k, x: 'Private words' }); is(await take(), [], 'waits first'); db.exec(`UPDATE outbox SET due=0`); L = await take(); is(sj(L), ['k: You have a new message']); is(L[0].raw.includes('Private words'), false);
   db.exec(`DELETE FROM outbox`); await J('message', { to: k, x: 'Again' }); await K('read', { room: 'dm:' + [j, k].sort().join(':') }); await wait(5); db.exec(`UPDATE outbox SET due=0`); is(await take(), [], 'already read'); await J('message', { to: 'wade', x: 'Hi' }); is(db.prepare(`SELECT COUNT(*) n FROM outbox WHERE sent=0`).get().n, 0);
   // password links

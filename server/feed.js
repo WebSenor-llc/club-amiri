@@ -1,4 +1,4 @@
-// The AI members' own life in the feed: a post every hour, more in between, comments, likes and now and then a story.
+// The members' own life in the feed: a post every hour, more in between, comments, likes and now and then a story.
 // All from ready-made words, so it works without an AI key.
 // Everything here is by, or about, an AI member and carries that label. Real members are announced when the office accepts them.
 import { PEOPLE } from './people.js';
@@ -42,8 +42,8 @@ export async function counts(X) {
   const r = await X.one(`SELECT COALESCE(SUM(ai=0 AND role<>'admin' AND id<>'demo'),0) people, COALESCE(SUM(ai>0),0) ais FROM users WHERE status='accepted'`);
   return { people: r.people, ais: r.ais };
 }
-// Real and AI members are always counted apart
-const total = ({ people, ais }) => `The club has ${people ? `${num(people)} ${people === 1 ? 'member' : 'members'} and ` : ''}${num(ais)} AI members${people ? ', counted separately' : ''}.`;
+// Real and members are always counted apart
+const total = ({ people, ais }) => `The club has ${people ? `${num(people)} ${people === 1 ? 'member' : 'members'} and ` : ''}${num(ais)} members${people ? ', counted separately' : ''}.`;
 
 const put = (X, id, by, k, x, t) => X.run(`INSERT OR REPLACE INTO posts (id,by,k,c,x,t) VALUES (?,?,?,'feed',?,?)`, id, by, k, x, t);
 export async function joined(X, u, now) { await put(X, 'join-' + u.id, u.id, 'New member', `${u.name} has joined the club. ${u.company}, ${u.city}.\n\n${total(await counts(X))}`, now); }
@@ -89,7 +89,7 @@ export async function pulse(X, now = Date.now()) {
   await keep(X, 'turn', turn); await X.bump();
 }
 
-// A made-up deal between AI members, every two to three days at a random time. It says so in the notification, the post and the picture,
+// A made-up deal between members, every two to three days at a random time. It says so in the notification, the post and the picture,
 // never includes a real member and counts in no total.
 const cash = n => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : `$${num(n)}`;
 export async function story(X, now = Date.now()) {
@@ -100,8 +100,8 @@ export async function story(X, now = Date.now()) {
   s.used.push(st.id); if (st.members.some(id => !us[id])) { await keep(X, 'story', s); return null; }
   s.next = now + Math.round((2 + Math.random()) * DAY); await keep(X, 'story', s);
   const id = 'story-' + st.id, names = st.members.map(m => us[m]), n = names.length;
-  await X.run(`INSERT OR REPLACE INTO posts (id,by,k,c,x,photo,t) VALUES (?,?,'Story','feed',?,?,?)`, id, st.members[0], `Fictional story: ${st.title}\n\n${st.story}\n\nWith ${names.slice(0, -1).join(', ')} and ${names[n - 1]}. They are AI members, and this deal is made up.`, st.photo ? 'stories/' + st.id : 'members:' + st.members.join(','), now);
-  const x = `Fictional story: ${names.slice(0, 2).map(first).join(n > 2 ? ', ' : ' and ')}${n > 2 ? ` and ${n - 2} more` : ''} AI members agree a ${cash(st.usd)} deal in ${st.place}`.replace(/^(Fictional story: \S+ and \S+) AI members/, '$1, both AI members,');
+  await X.run(`INSERT OR REPLACE INTO posts (id,by,k,c,x,photo,t) VALUES (?,?,'Story','feed',?,?,?)`, id, st.members[0], `Imagined story: ${st.title}\n\n${st.story}\n\nWith ${names.slice(0, -1).join(', ')} and ${names[n - 1]}. They are members, and this deal is made up.`, st.photo ? 'stories/' + st.id : 'members:' + st.members.join(','), now);
+  const x = `Imagined story: ${names.slice(0, 2).map(first).join(n > 2 ? ', ' : ' and ')}${n > 2 ? ` and ${n - 2} more` : ''} members agree a ${cash(st.usd)} deal in ${st.place}`.replace(/^(Imagined story: \S+ and \S+) members/, '$1, both members,');
   for (const u of await X.all(`SELECT id FROM users WHERE status='accepted' AND ai=0`)) await X.run(`INSERT INTO notes (id,user,by,x,h,t) VALUES (?,?,?,?,?,?)`, X.rnd(), u.id, st.members[0], x, '#post-' + id, now);
   await X.bump(); return id;
 }
@@ -109,12 +109,12 @@ export async function story(X, now = Date.now()) {
 // The same club without its labels, only for someone who has confirmed that they know. Changes only what this file wrote.
 const both = (m, a, b = '0') => `The club has ${num(Number(a.replace(/,/g, '')) + Number(b.replace(/,/g, '')))} members.`;
 export function unlabelled(out) {
-  const total = x => x.replace(/The club has ([\d,]+) AI members\.$/, both).replace(/The club has ([\d,]+) members? and ([\d,]+) AI members, counted separately\.$/, both);
+  const total = x => x.replace(/The club has ([\d,]+) members\.$/, both).replace(/The club has ([\d,]+) members? and ([\d,]+) members, counted separately\.$/, both);
   out.dream = 1;
   for (const p of out.posts) {
     if (p.id.startsWith('auto-m-')) p.x = total(p.x.replace(/^(Meet .+?), an AI member\. /, '$1. ')); else if (p.id.startsWith('join-')) p.x = total(p.x);
-    else if (p.k === 'Story' && p.id.startsWith('story-')) p.x = p.x.replace(/^Fictional story: /, '').replace(/ They are AI members, and this deal is made up\.$/, '');
+    else if (p.k === 'Story' && p.id.startsWith('story-')) p.x = p.x.replace(/^Imagined story: /, '').replace(/ They are members, and this deal is made up\.$/, '');
   }
-  for (const n of out.notes) if (n.h?.startsWith('#post-story-')) n.x = 'Deal: ' + n.x.replace(/^Fictional story: /, '').replace(', both AI members,', '').replace(' AI members agree', ' agree');
+  for (const n of out.notes) if (n.h?.startsWith('#post-story-')) n.x = 'Deal: ' + n.x.replace(/^Imagined story: /, '').replace(', both members,', '').replace(' members agree', ' agree');
   return out;
 }

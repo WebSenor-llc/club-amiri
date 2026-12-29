@@ -32,7 +32,7 @@ export async function queue(X, user, kind, hash = '', { key = kind + hash, wait 
   if (kind !== 'password' && await X.one(`SELECT 1 x FROM outbox WHERE user=? AND k=? AND (sent=0 OR sent>?)`, u.id, key, now - HOUR)) return;
   await X.run(`INSERT INTO outbox (id,user,kind,k,hash,pri,due,t) VALUES (?,?,?,?,?,?,?,?)`, X.rnd(), u.id, kind, key, hash, K[kind].pri, now + wait, now);
 }
-// A notification in the app becomes an email when it comes from a person or the office. AI members never cause one.
+// A notification in the app becomes an email when it comes from a person or the office. members never cause one.
 export async function fromNote(X, user, by, x, h) {
   const k = mailOn(X.env) && ofNote(x, h); if (!k) return;
   if (by && (await X.one(`SELECT ai FROM users WHERE id=?`, by))?.ai || by === 'demo') return;

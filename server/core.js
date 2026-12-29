@@ -41,7 +41,7 @@ async function seed(env) {
 }
 
 // Adds offers, requests and past events. Also runs once on a club that was opened before these existed.
-// The founding members' own circle. It has no AI members, no host and no fixed day until they choose one. Administrators sit in every circle.
+// The founding members' own circle. It has no members, no host and no fixed day until they choose one. Administrators sit in every circle.
 async function founders(env) {
   await env.DB.batch([
     env.DB.prepare(`INSERT OR IGNORE INTO circles VALUES ('founders','The Founders’ Table','Chosen by the members',NULL,NULL,'#5b1130','',NULL,'The first members of the club. They know each other, and they grow this table by bringing in people they trust.','[]',-1)`),
@@ -61,8 +61,8 @@ async function support(env) {
   await env.DB.batch(all);
 }
 
-// Runs once: spreads the AI members' first posts and requests over the weeks before, each comment after its post.
-// Only rows the club started with, and only by AI members. What people wrote keeps its true date.
+// Runs once: spreads the members' first posts and requests over the weeks before, each comment after its post.
+// Only rows the club started with, and only by members. What people wrote keeps its true date.
 async function age(env) {
   const P = (s, ...a) => env.DB.prepare(s).bind(...a), now = Date.now(), all = [P(`UPDATE users SET created=created-${200 * DAY}-ABS(RANDOM() % ${160 * DAY}) WHERE ai>0`)];
   const mix = L => [...L].sort(() => Math.random() - .5), when = (i, n, days) => Math.round(now - (1.2 + (i + Math.random()) * days / n) * DAY);
@@ -77,9 +77,9 @@ async function inside(env) {
   const X = { env, db, run, rnd, all: async (s, ...a) => (await db(s, ...a).all()).results, one: (s, ...a) => db(s, ...a).first(), bump: () => run(`UPDATE meta SET v=v+1 WHERE k='rev'`), note: (user, by, x, h) => run(`INSERT INTO notes (id,user,by,x,h,t) VALUES (?,?,?,?,?,?)`, rnd(), user, by, x, h, Date.now()) };
   return X;
 }
-// Run at the start and once an hour: one ready-made post, then posts by AI members of their own when the AI key is set. `sure` names one member who posts now.
+// Run at the start and once an hour: one ready-made post, then posts by members of their own when the AI key is set. `sure` names one member who posts now.
 export async function tick(env, sure) { const X = await inside(env); await feed(X); await hourly(X, sure); }
-// Run every ten minutes or so: comments, likes, extra posts and stories by the AI members
+// Run every ten minutes or so: comments, likes, extra posts and stories by the members
 export async function beat(env) { await pulse(await inside(env)); }
 
 export async function handle(req, env, later = p => p) {
@@ -111,7 +111,7 @@ export async function handle(req, env, later = p => p) {
     const setPw = async pw => { need(typeof pw === 'string' && pw.length >= 10, 'Use a password of at least 10 characters'); need(pw.length <= 200, 'That password is too long'); const salt = rnd(16); return [await hashPw(pw, salt), salt]; };
     const mail = v => { const e = txt(v, 120, 'Email').toLowerCase(); need(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e), 'Check the email address'); return e; };
 
-    // ---- outside agents acting as AI members (only for accounts marked as AI)
+    // ---- outside agents acting as members (only for accounts marked as AI)
     if (path.startsWith('bot/')) {
       need(env.BOT_TOKEN && same(await sha(req.headers.get('authorization') || ''), await sha('Bearer ' + env.BOT_TOKEN)), 'Not allowed', 401);
       return send(await bot(X, path.slice(4), b, now, url));
@@ -172,7 +172,7 @@ export async function handle(req, env, later = p => p) {
     if (path === 'auth/logout' && post) { await run(`DELETE FROM sessions WHERE token=?`, await sha(tok)); headers['set-cookie'] = `amiri=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`; return send({ ok: 1 }); }
     need(me.status !== 'suspended', 'This membership is paused. Please contact the club.', 403);
 
-    // ---- Labels: a member can switch off the marks that say which members, posts and deals are AI and fictional.
+    // ---- Labels: a member can switch off the marks that say which members, posts and deals are AI and Imagined.
     // Only then are the labels left out, and only for that person (`dream`). Everyone else is always sent every label.
     // The office can look at the club as an ordinary member, through one demo account, and come back without signing in again
     if (path === 'demo/leave' && post) {
@@ -218,7 +218,7 @@ export async function handle(req, env, later = p => p) {
 }
 
 // Give score: 10 for each problem a member helped solve or business they passed that closed, 5 for each introduction both sides accepted.
-// Two requests are free. After that every 5 points opens one more. AI members never count on either side.
+// Two requests are free. After that every 5 points opens one more. members never count on either side.
 const NOAI = `(SELECT id FROM users WHERE ai>0 OR id='demo')`, FREE = 2;
 async function scores(X) {
   const o = {}, add = (rows, p) => { for (const r of rows) o[r.u] = (o[r.u] || 0) + p; };
@@ -275,7 +275,7 @@ async function state(X, me) {
   const going = await all(`SELECT * FROM rsvps`), today = new Date().toISOString().slice(0, 16);
   out.events = (await all(`SELECT * FROM events`)).map(e => ({ ...e, past: !!e.past || !!(e.starts && e.starts < today), going: going.filter(r => r.event === e.id && live.has(r.user)).map(r => r.user) })).sort((a, b) => a.past - b.past || (a.past ? b.t - a.t : (a.starts || '9').localeCompare(b.starts || '9')));
   out.moments = await all(`SELECT * FROM moments ORDER BY t DESC`);
-  const ais = new Set(members.filter(m => m.ai).map(m => m.id)), isAi = id => id === 'demo' || ais.has(id) || dir.inDir(id), real = (a, b) => !isAi(a) && !isAi(b); // AI members never count in help totals
+  const ais = new Set(members.filter(m => m.ai).map(m => m.id)), isAi = id => id === 'demo' || ais.has(id) || dir.inDir(id), real = (a, b) => !isAi(a) && !isAi(b); // members never count in help totals
   const sum = (o, u, v) => { o[u] = (o[u] || 0) + v; }, gave = {}, got = {}, owner = Object.fromEntries((await all(`SELECT id,by FROM needs`)).map(n => [n.id, n.by]));
   for (const h of helps) if (h.st === 'done' && real(h.by, owner[h.need])) { sum(gave, h.by, h.v); sum(got, owner[h.need], h.v); }
   for (const f of await all(`SELECT f,t,v FROM referrals WHERE st=3`)) if (real(f.f, f.t)) { sum(gave, f.f, f.v); sum(got, f.t, f.v); }
@@ -328,7 +328,7 @@ async function act(X, path, b, me, now, later) {
     case 'need/invite': { const n = await seeNeed(), u = await member(b.to); need(me.role === 'admin' || (n.by === me.id && n.vis !== 'office'), 'Not allowed', 403); need(n.st === 'open' && u.id !== n.by && !u.ai, 'Choose another member'); const r = await run(`INSERT OR IGNORE INTO invites VALUES (?,?)`, n.id, u.id); if (r.meta.changes) await note(u.id, n.vis === 'club' ? me.id : null, 'thinks you can help with a problem', '#need-' + n.id); return; }
     case 'contact': { const phone = opt(b.phone, 30), email = opt(b.email, 120); need(phone || email, 'Add a phone number or an email'); need(!phone || /^[+()\d\s.-]{6,30}$/.test(phone), 'Check the phone number'); need(!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Check the email address'); await run(`INSERT INTO contacts VALUES (?,?,?) ON CONFLICT (user) DO UPDATE SET phone=excluded.phone, email=excluded.email`, me.id, phone, email); return; }
     case 'intro': {
-      const u = await member(b.a), w = b.b ? await member(b.b) : null; need(!u.ai && !w?.ai, 'AI members have no contact details to share'); need(!w || w.id !== u.id, 'Choose two different members');
+      const u = await member(b.a), w = b.b ? await member(b.b) : null; need(!u.ai && !w?.ai, 'members have no contact details to share'); need(!w || w.id !== u.id, 'Choose two different members');
       const [p, q] = w ? [u.id, w.id] : [me.id, u.id]; need(w || await one(`SELECT 1 x FROM contacts WHERE user=?`, me.id), 'Add your own contact details first');
       need(!await one(`SELECT 1 x FROM intros WHERE (a=? AND b=?) OR (a=? AND b=?)`, p, q, q, p), 'An introduction between these two is already open');
       await run(`INSERT INTO intros VALUES (?,?,?,?,?,?,0,?)`, rnd(), me.id, p, q, opt(b.note, 300), w ? 0 : 1, now); if (w) await note(p, me.id, `would like to introduce you to ${w.name}`, '#connections'); await note(q, me.id, w ? `would like to introduce you to ${u.name}` : 'asks to exchange contact details', '#connections'); return; }
@@ -408,7 +408,7 @@ async function admin(X, path, b, me, now, log, sha) {
   throw new Bad('Not found', 404);
 }
 
-// Lets an outside agent run the AI members. It can only act as accounts marked as AI.
+// Lets an outside agent run the members. It can only act as accounts marked as AI.
 async function bot(X, path, b, now, url) {
   const { all, one, run, bump, note, rnd } = X;
   if (path === 'inbox') { const ais = new Set((await all(`SELECT id FROM users WHERE ai>0`)).map(u => u.id)), since = Number(url.searchParams.get('since')) || 0; return { now, members: await all(`SELECT id,name,prompt FROM users WHERE ai=1 AND status='accepted'`), posts: await all(`SELECT * FROM posts WHERE t>? ORDER BY t`, since), comments: await all(`SELECT * FROM comments WHERE t>? ORDER BY t`, since), access: await all(`SELECT user,circle FROM access WHERE state='in'`), needs: (await all(`SELECT * FROM needs WHERE vis<>'office' AND t>? ORDER BY t`, since)).map(n => ({ ...n, by: n.vis === 'anon' ? null : n.by })), messages: (await all(`SELECT * FROM messages WHERE t>? ORDER BY t`, since)).filter(m => m.room.startsWith('c:') || m.room.split(':').slice(1).some(x => ais.has(x))) }; }
