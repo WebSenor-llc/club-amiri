@@ -1,0 +1,23 @@
+[Unit]
+Description=Club Amiri app
+After=network.target
+
+[Service]
+User=clubamiri
+Group=clubamiri
+WorkingDirectory=/opt/club-amiri
+EnvironmentFile=/etc/club-amiri.env
+Environment=HOST=127.0.0.1 PORT=3220 TRUST_PROXY=1 DB_FILE=/var/lib/club-amiri/club.db BACKUP_DIR=/var/lib/club-amiri/backups
+ExecStart=/opt/node/bin/node --no-warnings --max-old-space-size=200 node.mjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/club-amiri
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
